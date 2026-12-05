@@ -8,6 +8,7 @@ namespace PJ.Gestures.Maui;
 partial class GestureBehavior
 {
 	internal GestureDetector? gestureDetector;
+	SimpleGestureListener? gestureListener;
 	internal AView? PlatformView { get; private set; }
 
 	protected override void OnAttachedTo(VisualElement bindable, AView platformView)
@@ -18,7 +19,8 @@ partial class GestureBehavior
 
 		Assert(context is not null);
 
-		gestureDetector = new GestureDetector(context, new SimpleGestureListener(this, context));
+		gestureListener = new SimpleGestureListener(this, context);
+		gestureDetector = new GestureDetector(context, gestureListener);
 		platformView.Touch += OnPlatformTouch;
 	}
 
@@ -30,6 +32,8 @@ partial class GestureBehavior
 		view = default!;
 		gestureDetector.Dispose();
 		gestureDetector = null;
+		gestureListener?.Dispose();
+		gestureListener = null;
 	}
 
 	void OnPlatformTouch(object? sender, AView.TouchEventArgs e)
@@ -38,10 +42,15 @@ partial class GestureBehavior
 		Assert(e.Event is not null);
 		var @event = e.Event;
 
-		gestureDetector.OnTouchEvent(@event);
-		var motion = MotionEvent.Obtain(@event);
+		ProcessTouchEvent(@event);
+	}
 
-		motion?.Recycle();
+	void ProcessTouchEvent(MotionEvent motion)
+	{
+		if (gestureDetector is not null)
+		{
+			gestureListener?.HandleTouchEvent(gestureDetector, motion);
+		}
 	}
 
 	/// <summary>
@@ -82,14 +91,14 @@ partial class GestureBehavior
 			return;
 		}
 
-		gestureDetector?.OnTouchEvent(motion);
+		ProcessTouchEvent(motion);
 	}
 
 	public void FireTouchEvent(MotionEvent e)
 	{
 		ArgumentNullException.ThrowIfNull(e);
 
-		gestureDetector?.OnTouchEvent(e);
+		ProcessTouchEvent(e);
 	}
 }
 
@@ -124,6 +133,28 @@ sealed class SimpleGestureListener : GestureDetector.SimpleOnGestureListener
 		scaledMaximumFlingVelocity = settings.ScaledMaximumFlingVelocity;
 	}
 
+	internal void HandleTouchEvent(GestureDetector detector, MotionEvent motion)
+	{
+		if (motion.ActionMasked == MotionEventActions.Down)
+		{
+			ResetPan();
+		}
+
+		try
+		{
+			detector.OnTouchEvent(motion);
+		}
+		finally
+		{
+			// OnScroll only receives moves; OnFling is optional on release.
+			if (motion.ActionMasked is MotionEventActions.Up or MotionEventActions.Cancel)
+			{
+				FinishPan(motion, motion.ActionMasked == MotionEventActions.Cancel
+					? GestureStatus.Canceled : GestureStatus.Completed);
+			}
+		}
+	}
+
 	public override bool OnSingleTapConfirmed(MotionEvent e)
 	{
 		var args = GenerateTapEventArgs(e);
@@ -145,8 +176,6 @@ sealed class SimpleGestureListener : GestureDetector.SimpleOnGestureListener
 
 	public override bool OnScroll(MotionEvent? e1, MotionEvent e2, float distanceX, float distanceY)
 	{
-		isScrolling = true;
-
 		if (e1 is null)
 		{
 			return false;
@@ -156,21 +185,15 @@ sealed class SimpleGestureListener : GestureDetector.SimpleOnGestureListener
 
 		var touches = ComputeTouches(e2, context);
 
-		// If Previous is null I should infer that we're handling the start gesture and it should be zeroed args
-		var status = Previous is null ? e1.Action.ToGestureStatus() : e2.Action.ToGestureStatus();
+		var status = isScrolling ? GestureStatus.Running : GestureStatus.Started;
 
 		var direction = ComputeDirection(distanceX, distanceY);
 
 		var args = new PanEventArgs(touches, distance, behavior.PlatformView.GetViewPosition(), direction, status);
+		isScrolling = true;
+		Previous = e2;
 		behavior.PanFire(args);
 		behavior.SendGestureToParent(args);
-
-		if (e2.Action == MotionEventActions.Up)
-		{
-			HandleOnScrollUp(e2);
-		}
-
-		Previous = e2;
 
 		return base.OnScroll(e1, e2, distanceX, distanceY);
 	}
@@ -183,7 +206,7 @@ sealed class SimpleGestureListener : GestureDetector.SimpleOnGestureListener
 		var swipedX = Math.Abs(relativeVx) > GestureBehavior.SwipeVelocityThreshold;
 		var swipedY = Math.Abs(relativeVy) > GestureBehavior.SwipeVelocityThreshold;
 
-		HandleOnScrollUp(e2);
+		FinishPan(e2, GestureStatus.Completed);
 
 		if (swipedX || swipedY)
 		{
@@ -197,9 +220,6 @@ sealed class SimpleGestureListener : GestureDetector.SimpleOnGestureListener
 			behavior.SendGestureToParent(args);
 		}
 
-		isScrolling = false;
-		Previous = null;
-
 		return false;
 	}
 
@@ -211,12 +231,11 @@ sealed class SimpleGestureListener : GestureDetector.SimpleOnGestureListener
 		return base.OnDoubleTap(e);
 	}
 
-	// This method is always fired after OnScroll interaction, based on the velocity of the gesture
-	// which can be difficult to determine which one to use
-	void HandleOnScrollUp(MotionEvent currentEvent)
+	void FinishPan(MotionEvent currentEvent, GestureStatus status)
 	{
 		if (!isScrolling)
 		{
+			ResetPan();
 			return;
 		}
 
@@ -232,12 +251,17 @@ sealed class SimpleGestureListener : GestureDetector.SimpleOnGestureListener
 		var touches = ComputeTouches(currentEvent, context);
 		var direction = ComputeDirection(dX, dY);
 
-		var args = new PanEventArgs(touches, distance, behavior.PlatformView.GetViewPosition(), direction, GestureStatus.Completed);
+		var args = new PanEventArgs(touches, distance, behavior.PlatformView.GetViewPosition(), direction, status);
 
+		ResetPan();
 		behavior.PanFire(args);
 		behavior.SendGestureToParent(args);
+	}
 
+	void ResetPan()
+	{
 		isScrolling = false;
+		Previous = null;
 	}
 
 	static Direction ComputeDirection(float dX, float dY)
@@ -309,6 +333,10 @@ sealed class SimpleGestureListener : GestureDetector.SimpleOnGestureListener
 
 	protected override void Dispose(bool disposing)
 	{
+		if (disposing)
+		{
+			ResetPan();
+		}
 		behavior = null!;
 		base.Dispose(disposing);
 	}
