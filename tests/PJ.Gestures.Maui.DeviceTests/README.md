@@ -6,9 +6,21 @@ DeviceRunners.VisualRunners.NUnit **0.1.0-preview.12**.
 DeviceRunners.Testing.Targets at the same version supplies the host CLI and
 `dotnet test` integration; no desktop test adapter or CLI source build is needed.
 
-There are **42 Android tests** and **23 shared tests** on iOS, Mac Catalyst,
-and Windows. These include the existing native pan regressions and propagation
-cases, plus **25 sample interaction cases** (20 shared and five Android-native).
+There are **50 Android tests**, **31 tests** on iOS and Mac Catalyst, and **23 tests**
+on Windows. These include the existing native pan regressions and propagation
+cases, **25 sample interaction cases** (20 shared and five Android-native), and
+eight **pan contract cases** (`PanContractTests`). The contract cases host a
+page whose pan handler mirrors AllMusic's `PlayerView` seek label (`movableLbl`):
+the label appears only for horizontal pans, follows the finger, and shows an
+absolute seek where the middle 80% of the width maps to the whole track and each
+10% edge clamps to the start or end. Native pans (Android `MotionEvent`s through
+the gesture detector, a scripted `UIPanGestureRecognizer` on Apple) drag
+right→left, left→right, top→bottom and bottom→top, completed or canceled, plus
+two drags ending inside the padded edges. The cases assert per-event
+`Distance`/`Direction` signs, that the distances sum to the total displacement,
+that decreasing X decreases the seek time within the active range, that the
+edges clamp, and that only completed horizontal pans commit a seek. Windows has
+no native pan driver yet, so these cases are compiled out there.
 `SampleHost.Run` executes callbacks on the main thread while preserving NUnit's
 execution context. Normal awaits return to that thread; code that explicitly
 switches contexts must dispatch UI work back to it.
@@ -114,7 +126,7 @@ adb -s RQGYB01LQYE reverse tcp:16384 tcp:16384
   --logger 'trx;LogFileName=test-results.trx' \
   --results-directory "$PWD/artifacts/android" \
   -bl:artifacts/android/build.binlog
-python3 verify_results.py artifacts/android/test-results.trx 42
+python3 verify_results.py artifacts/android/test-results.trx 50
 adb -s RQGYB01LQYE reverse --remove tcp:16384
 ```
 
@@ -127,8 +139,8 @@ add `-r` with the appropriate runtime, and select a device for iOS.
 `run-tests.ps1` defaults to Release, writes TRX, console output, binary build
 logs and runner diagnostics under `tests/artifacts/<platform>/`, propagates
 failed test/build exit codes, and rejects missing, empty, partial, skipped or
-failed results. Android runs must execute 42 tests; other platforms must execute
-23. Release builds root the test assembly to retain reflection discovery.
+failed results. Android runs must execute 50 tests, iOS/Mac Catalyst 31 and
+Windows 23. Release builds root the test assembly to retain reflection discovery.
 
 For a focused diagnosis, add a standard filter to the raw command, for example
 `--filter "FullyQualifiedName~ParentPropagationTests"`. Do not apply the full-suite
@@ -182,7 +194,7 @@ actionlint; its outdated label catalogue required ignoring only the
 runner documentation.
 
 The expanded sample suite passed locally on a physical Android device
-(42 cases), iOS simulator (23 cases), and Mac Catalyst (23 cases).
+(50 cases), iOS simulator (31 cases), and Mac Catalyst (31 cases).
 Windows sample execution has not been verified locally.
 The new cases caught and fixed duplicate child insertion on swipe-control
 reload and the wrong offscreen translation sign after resizing on page two.

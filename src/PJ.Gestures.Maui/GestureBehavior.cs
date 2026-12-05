@@ -165,4 +165,24 @@ public partial class GestureBehavior : PlatformBehavior<VisualElement>
 	/// <returns>A new <see cref="CancellationTokenSource"/> instance.</returns>
 	internal static CancellationTokenSource RegisterNewCts() =>
 		new(TimeSpan.FromMilliseconds(100));
+
+	/// <summary>
+	/// Computes a pan direction from a movement where positive X is rightward and positive Y is downward.
+	/// </summary>
+	/// <param name="distance">The movement since the previous pan event.</param>
+	/// <param name="fallback">The direction to use when there is no movement.</param>
+	internal static Direction ComputePanDirection(Vector2 distance, Direction fallback)
+	{
+		if (distance == Vector2.Zero)
+		{
+			return fallback;
+		}
+
+		if (Math.Abs(distance.X) > Math.Abs(distance.Y))
+		{
+			return distance.X > 0 ? Direction.Right : Direction.Left;
+		}
+
+		return distance.Y > 0 ? Direction.Down : Direction.Up;
+	}
 }

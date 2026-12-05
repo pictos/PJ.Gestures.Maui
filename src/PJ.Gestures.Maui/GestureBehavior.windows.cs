@@ -18,6 +18,8 @@ partial class GestureBehavior
 	bool isDoubleTap,
 		isScrolling,
 		isGestureSucceed;
+	Point lastPanPosition;
+	Direction lastPanDirection;
 
 	public GestureBehavior()
 	{
@@ -169,10 +171,11 @@ partial class GestureBehavior
 		{
 			var touch = e.GetCurrentPoint(uiElement).Position.ToMauiPoint();
 			var rect = CalculateElementRect(uiElement);
-			var arg = new PanEventArgs([touch], Vector2.Zero, rect, Direction.Unknown, GestureStatus.Canceled);
+			var arg = new PanEventArgs([touch], Vector2.Zero, rect, lastPanDirection, GestureStatus.Canceled);
 			PanFire(arg);
 			SendGestureToParent(arg);
 			isScrolling = false;
+			lastPanDirection = Direction.Unknown;
 		}
 
 		isGestureSucceed = false;
@@ -262,7 +265,7 @@ partial class GestureBehavior
 		var dX = args.Cumulative.Translation.X;
 		var dY = args.Cumulative.Translation.Y;
 
-		var distance = args.Cumulative.ToMauiDistance();
+		var cumulative = args.Cumulative.ToMauiDistance();
 		var touch = args.Position.ToMauiPoint();
 		var rect = CalculateElementRect(touchableView);
 		var direction = ComputeDirection(dX, dY);
@@ -274,30 +277,30 @@ partial class GestureBehavior
 
 			if (Math.Abs(velocities.X) > velocityThreshold || Math.Abs(velocities.Y) > velocityThreshold)
 			{
-				var swipeArgs = new SwipeEventArgs([touch], distance, new((float)velocities.X, (float)velocities.Y), rect, direction);
+				var swipeArgs = new SwipeEventArgs([touch], cumulative, new((float)velocities.X, (float)velocities.Y), rect, direction);
 				SwipeFire(swipeArgs);
 				SendGestureToParent(swipeArgs);
 				goto END;
 			}
 		}
 
-		var arg = new PanEventArgs([touch], distance, rect, direction, GestureStatus.Completed);
+		var distance = new Vector2((float)(touch.X - lastPanPosition.X), (float)(touch.Y - lastPanPosition.Y));
+		var arg = new PanEventArgs([touch], distance, rect, ComputePanDirection(distance, lastPanDirection), GestureStatus.Completed);
 		PanFire(arg);
 		SendGestureToParent(arg);
 
 		END:
+		lastPanDirection = Direction.Unknown;
 		isScrolling = false;
 	}
 
 	void OnManipulationUpdated(WGestureRecognizer sender, ManipulationUpdatedEventArgs args)
 	{
-		var dX = args.Delta.Translation.X;
-		var dY = args.Delta.Translation.Y;
-
 		var distance = args.Delta.ToMauiDistance();
 		var touch = args.Position.ToMauiPoint();
 		var rect = CalculateElementRect(touchableView);
-		var direction = ComputeDirection(dX, dY);
+		var direction = lastPanDirection = ComputePanDirection(distance, lastPanDirection);
+		lastPanPosition = touch;
 
 		var arg = new PanEventArgs([touch], distance, rect, direction, GestureStatus.Running);
 		PanFire(arg);
@@ -309,8 +312,12 @@ partial class GestureBehavior
 		isScrolling = true;
 		var touch = args.Position.ToMauiPoint();
 		var rect = CalculateElementRect(touchableView);
+		// Movement before recognition, so the gesture's distances sum to its total displacement.
+		var distance = args.Cumulative.ToMauiDistance();
+		var direction = lastPanDirection = ComputePanDirection(distance, Direction.Unknown);
+		lastPanPosition = touch;
 
-		var arg = new PanEventArgs([touch], Vector2.Zero, rect, Direction.Unknown, GestureStatus.Started);
+		var arg = new PanEventArgs([touch], distance, rect, direction, GestureStatus.Started);
 		PanFire(arg);
 		SendGestureToParent(arg);
 	}

@@ -17,8 +17,9 @@ public sealed class PanRegressionTests
 		fixture.Drag(MotionEventActions.Up, fling: false);
 		fixture.Expect(GestureStatus.Started, GestureStatus.Running, GestureStatus.Completed);
 		var density = fixture.NativeView.Resources!.DisplayMetrics!.Density;
-		Assert.That(Math.Abs(fixture.Pans[^1].Distance.X + 20 / density), Is.LessThan(0.01),
-			"Release distance must use the last move.");
+		Assert.That(Math.Abs(fixture.Pans[^1].Distance.X - 20 / density), Is.LessThan(0.01),
+			"Release distance must be the rightward movement since the last move.");
+		Assert.That(fixture.Pans[^1].Direction, Is.EqualTo(Direction.Right), "Release direction must match its movement.");
 		Assert.That(fixture.Swipes, Is.Empty, "Slow release must not swipe.");
 		fixture.Send(MotionEventActions.Up, 180, 1050);
 		fixture.Send(MotionEventActions.Cancel, 180, 1100);

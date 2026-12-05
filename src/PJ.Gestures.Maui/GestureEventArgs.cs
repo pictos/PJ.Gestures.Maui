@@ -1,7 +1,23 @@
 ﻿namespace PJ.Gestures.Maui;
 
+/// <summary>
+/// Describes one event of a pan gesture.
+/// </summary>
+/// <remarks>
+/// <see cref="Distance"/> is the movement since the previous pan event of the same gesture, in
+/// device-independent units, on every platform. Positive X is rightward and positive Y is downward.
+/// <see cref="GestureStatus.Started"/> carries the movement made before the pan was recognized, so the
+/// sum of all distances in a gesture is its total displacement.
+/// <see cref="MotionEventArgs.Direction"/> is the dominant axis of <see cref="Distance"/>; an event
+/// without movement repeats the gesture's previous direction.
+/// Exception: on iOS and Mac Catalyst, the <see cref="GestureStatus.Canceled"/> event raised when a
+/// gesture is recognized as a swipe reports the cumulative displacement.
+/// </remarks>
 public sealed class PanEventArgs(Point[] touches, Vector2 distance, Rect viewPosition, Direction direction, GestureStatus status) : MotionEventArgs(touches, viewPosition, direction)
 {
+	/// <summary>
+	/// Gets the movement since the previous pan event. Positive X is rightward and positive Y is downward.
+	/// </summary>
 	public Vector2 Distance { get; } = distance;
 	public GestureStatus GestureStatus { get; } = status;
 }
