@@ -30,7 +30,7 @@ jobs:
       uses: actions/setup-dotnet@v6
       with:
         dotnet-version: latest
-        dotnet-channel: '10.0'
+        dotnet-channel: '11.0'
         dotnet-quality: ga
 
     - name: Workload install
