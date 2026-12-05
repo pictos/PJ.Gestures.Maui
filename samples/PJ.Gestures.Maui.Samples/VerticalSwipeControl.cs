@@ -5,6 +5,7 @@ sealed class VerticalSwipeControl : ContentView
 	View firstPage, secondPage;
 	AbsoluteLayout mainLayout;
 	bool flagThatIDontKnowHowToNameIt = false;
+	Window? subscribedWindow;
 	const uint length = 300, rate = 16;
 
 	Action<double> animateTransitionFirstPageAction;
@@ -32,13 +33,26 @@ sealed class VerticalSwipeControl : ContentView
 		Content = mainLayout;
 
 		this.Loaded += OnLoaded;
-		this.Unloaded += (s, e) => Window?.SizeChanged -= Window_SizeChanged;
+		this.Unloaded += OnUnloaded;
 	}
 
 	void OnLoaded(object? sender, EventArgs e)
 	{
-		Window.SizeChanged += Window_SizeChanged;
-		SetPages();
+		if (subscribedWindow is not null)
+			subscribedWindow.SizeChanged -= Window_SizeChanged;
+		subscribedWindow = Window;
+		subscribedWindow.SizeChanged += Window_SizeChanged;
+		if (mainLayout.Children.Count == 0)
+			SetPages();
+		else
+			Window_SizeChanged(subscribedWindow, EventArgs.Empty);
+	}
+
+	void OnUnloaded(object? sender, EventArgs e)
+	{
+		if (subscribedWindow is not null)
+			subscribedWindow.SizeChanged -= Window_SizeChanged;
+		subscribedWindow = null;
 	}
 
 	void SetPages()
@@ -62,7 +76,7 @@ sealed class VerticalSwipeControl : ContentView
 
 		if (flagThatIDontKnowHowToNameIt)
 		{
-			firstPage.TranslationY = window.Height;
+			firstPage.TranslationY = -window.Height;
 		}
 		else
 		{

@@ -1,3 +1,5 @@
+using static System.Diagnostics.Debug;
+
 namespace PJ.Gestures.Maui.Samples;
 
 public partial class MoveSquarePage : ContentPage

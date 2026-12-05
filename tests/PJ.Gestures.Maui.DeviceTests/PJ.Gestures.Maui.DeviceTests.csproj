@@ -30,4 +30,12 @@
     <PackageReference Include="NUnit" Version="4.5.1" />
     <ProjectReference Include="../../src/PJ.Gestures.Maui/PJ.Gestures.Maui.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Compile the real demos, not copies, without the sample app's entry points. -->
+    <Compile Include="../../samples/PJ.Gestures.Maui.Samples/*Page.xaml.cs;../../samples/PJ.Gestures.Maui.Samples/VerticalSwipe*.cs;../../samples/PJ.Gestures.Maui.Samples/Controls/GridSplitter/*.cs"
+             LinkBase="Samples" />
+    <MauiXaml Include="../../samples/PJ.Gestures.Maui.Samples/*Page.xaml" LinkBase="Samples" />
+    <Compile Include="../../samples/PJ.Gestures.Maui.Samples/Resources/Styles/GridSplitterResources.xaml.cs" Link="Samples/GridSplitterResources.xaml.cs" />
+    <MauiXaml Include="../../samples/PJ.Gestures.Maui.Samples/Resources/Styles/GridSplitterResources.xaml" Link="Samples/GridSplitterResources.xaml" />
+  </ItemGroup>
 </Project>

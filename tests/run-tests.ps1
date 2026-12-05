@@ -49,7 +49,7 @@ try {
     }
     & $dotnet @arguments 2>&1 | Tee-Object "$results/console.log"
     $testExitCode = $LASTEXITCODE
-    $expected = if ($Platform -eq 'android') { 17 } else { 3 }
+    $expected = if ($Platform -eq 'android') { 40 } else { 21 }
     & python3 "$PSScriptRoot/verify_results.py" "$results/test-results.trx" $expected
     $reportExitCode = $LASTEXITCODE
     if ($testExitCode -ne 0) { exit $testExitCode }
