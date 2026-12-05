@@ -1,0 +1,131 @@
+name: Device tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  device-tests:
+    name: Device tests (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: android
+            runner: ubuntu-24.04
+            workload: maui-android
+          - platform: ios
+            runner: xcode-27
+            workload: maui-ios
+            runtime: iossimulator-arm64
+          - platform: maccatalyst
+            runner: xcode-27
+            workload: maui-maccatalyst
+            runtime: maccatalyst-arm64
+          - platform: windows10.0.19041.0
+            runner: windows-2025
+            workload: maui-windows
+            runtime: win-x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: tests
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Select Xcode 27.2
+        if: runner.os == 'macOS'
+        run: |
+          sudo xcode-select --switch /Applications/Xcode_27.2.app
+          xcodebuild -version
+      - name: Install isolated stable SDK and workload (Unix)
+        if: runner.os != 'Windows'
+        run: bash setup-dotnet.sh ${{ matrix.workload }}
+      - name: Install isolated stable SDK and workload (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./setup-dotnet.ps1 -Workloads ${{ matrix.workload }}
+      - name: Verify SDK and workload pins
+        shell: pwsh
+        run: |
+          $dotnet = if ($IsWindows) { './.dotnet/dotnet.exe' } else { './.dotnet/dotnet' }
+          if ((& $dotnet --version) -ne '11.0.100') { throw 'Unexpected SDK' }
+          if ((& $dotnet workload --version) -ne '11.0.100.1') { throw 'Unexpected workload set' }
+      - uses: actions/setup-java@v4
+        if: matrix.platform == 'android'
+        with:
+          distribution: microsoft
+          java-version: '21'
+      - name: Enable KVM
+        if: matrix.platform == 'android'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Android emulator tests
+        if: matrix.platform == 'android'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          target: google_apis
+          avd-name: gesture-device-tests
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -port 5554
+          disable-animations: true
+          working-directory: tests
+          script: pwsh -File ./run-tests.ps1 -Platform android -Device emulator-5554
+      - name: Build iOS test app
+        if: matrix.platform == 'ios'
+        timeout-minutes: 20
+        shell: pwsh
+        run: ./run-tests.ps1 -Platform ios -Runtime '${{ matrix.runtime }}' -BuildOnly
+      - name: Create and boot owned iOS simulator
+        if: matrix.platform == 'ios'
+        timeout-minutes: 10
+        run: |
+          UDID=$(xcrun simctl create "GestureTests-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro com.apple.CoreSimulator.SimRuntime.iOS-27-2)
+          echo "DEVICE_TEST_SIMULATOR=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+      - name: iOS simulator tests
+        if: matrix.platform == 'ios'
+        timeout-minutes: 20
+        shell: pwsh
+        run: ./run-tests.ps1 -Platform ios -Runtime '${{ matrix.runtime }}' -Device $env:DEVICE_TEST_SIMULATOR
+      - name: Mac Catalyst and Windows tests
+        if: matrix.platform == 'maccatalyst' || runner.os == 'Windows'
+        shell: pwsh
+        run: ./run-tests.ps1 -Platform '${{ matrix.platform }}' -Runtime '${{ matrix.runtime }}'
+      - name: Capture Apple diagnostics
+        if: always() && runner.os == 'macOS'
+        run: |
+          mkdir -p artifacts/diagnostics
+          if [ -d "$HOME/Library/Logs/DiagnosticReports" ]; then
+            cp -R "$HOME/Library/Logs/DiagnosticReports/." artifacts/diagnostics/
+          fi
+      - name: Remove owned iOS simulator
+        if: always() && matrix.platform == 'ios' && env.DEVICE_TEST_SIMULATOR != ''
+        run: |
+          xcrun simctl shutdown "$DEVICE_TEST_SIMULATOR" || echo "::warning::Simulator was not booted or could not be shut down"
+          xcrun simctl delete "$DEVICE_TEST_SIMULATOR"
+      - name: Require complete test results even after a failed step
+        if: always()
+        shell: pwsh
+        run: |
+          $expected = if ('${{ matrix.platform }}' -eq 'android') { 17 } else { 3 }
+          python3 verify_results.py 'artifacts/${{ matrix.platform }}/test-results.trx' $expected
+          exit $LASTEXITCODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: device-tests-${{ matrix.platform }}
+          path: tests/artifacts/
+          if-no-files-found: error

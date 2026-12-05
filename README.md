@@ -11,6 +11,11 @@ A comprehensive gesture library for .NET MAUI that provides enhanced gesture sup
 - **Collection View Support**: Enhanced gesture handling for scrollable content
 - **Easy Integration**: Simple behavior-based implementation
 
+## Device tests
+
+See the [MAUI device-test app](tests/PJ.Gestures.Maui.DeviceTests/README.md) for
+NUnit device tests, the isolated stable .NET 11 toolchain, and four-platform CI.
+
 ## Installation
 
 Add the [NuGet](https://www.nuget.org/packages/PJSouzaSoftware.Gestures.Maui) package to your .NET MAUI project:

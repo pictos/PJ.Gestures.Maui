@@ -1,0 +1,7 @@
+<Project>
+  <Import Project="../Directory.Build.props" />
+  <!-- NuGet discards ProjectReference metadata when walking the restore graph. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'PJ.Gestures.Maui' and '$(DeviceTestPlatform)' != ''">
+    <TargetFrameworks>net10.0-$(DeviceTestPlatform)</TargetFrameworks>
+  </PropertyGroup>
+</Project>

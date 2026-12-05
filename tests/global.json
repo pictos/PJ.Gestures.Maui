@@ -1,0 +1,12 @@
+{
+  "sdk": {
+    "version": "11.0.100",
+    "rollForward": "disable",
+    "allowPrerelease": false,
+    "paths": [".dotnet", "$host$"],
+    "errorMessage": "Run tests/setup-dotnet.sh or tests/setup-dotnet.ps1 to install the device-test SDK."
+  },
+  "workload": {
+    "version": "11.0.100.1"
+  }
+}
