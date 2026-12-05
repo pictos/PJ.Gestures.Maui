@@ -6,11 +6,41 @@ DeviceRunners.VisualRunners.NUnit **0.1.0-preview.12**.
 DeviceRunners.Testing.Targets at the same version supplies the host CLI and
 `dotnet test` integration; no desktop test adapter or CLI source build is needed.
 
-There are **17 Android tests**: 14 real native pan regressions (Direct, Child,
-and FireTouchEvent paths) and three shared propagation cases. iOS, Mac Catalyst,
-and Windows each execute the same three shared cases with real MAUI handlers.
-All view creation, attachment, event dispatch and teardown run on the main
-thread, preserving NUnit's execution context across dispatch.
+There are **42 Android tests** and **23 shared tests** on iOS, Mac Catalyst,
+and Windows. These include the existing native pan regressions and propagation
+cases, plus **25 sample interaction cases** (20 shared and five Android-native).
+`SampleHost.Run` executes callbacks on the main thread while preserving NUnit's
+execution context. Normal awaits return to that thread; code that explicitly
+switches contexts must dispatch UI work back to it.
+
+## Sample coverage
+
+The test app links the actual sample XAML, code-behind, controls and splitter
+template, excluding the sample app's entry points. Changes to a demo therefore
+change what the tests execute; no duplicate demo implementation is maintained.
+On Windows each case uses and closes a separate window, leaving the runner's
+Shell and its navigation state intact. Other platforms mount the sample in the
+runner's window and restore the runner afterward.
+
+| Sample | Behavioral regression coverage |
+| --- | --- |
+| Launcher | Every button opens the correct demo; back returns to the launcher; a second visit creates a fresh page. |
+| Move square | Touch-centered movement, preservation of automatic sizing, completion/cancellation without extra displacement, and recovery on a fresh drag. Android also exercises native coordinate conversion and exactly-once terminal delivery. |
+| All gestures | Log replacement across a gesture lifecycle; Android single/double-tap discrimination, long-press suppression of tap, recovery, and pan-before-swipe ordering. |
+| Flow gestures | Exactly-once parent delivery with the parent sender and unchanged payload, disabling either end, and resuming without replay or duplicate delivery. |
+| Grid splitter | Both splitters transfer space only between adjacent panes, conserve total space, leave the third pane unchanged, ignore terminal deltas, reverse movement, reject overshoots without partial mutation, and avoid duplicate subscriptions after enable cycles. |
+| Vertical swipe | Animated round trips, out-of-range/horizontal no-ops, actual viewport positions, resize preservation, and navigation reload without duplicate pages. |
+
+Shared sample cases inject **recognized gesture payloads** through the public
+parent-bubbling API into the real sample behavior, rather than invoking private
+event handlers or setting the asserted output. They validate device layout,
+navigation and animation, not platform recognition. The flow cases use the
+sample's own opt-in settings; other injected cases temporarily enable reception
+at their target. Android-native cases feed `MotionEvent` sequences to the
+sample's real `FireTouchEvent` recognition path. Native touch recognition on
+Apple/Windows and OS-level input hit testing are not covered by these cases.
+Animation/navigation readiness is polled with a bounded deadline; tap
+exclusivity is observed beyond Android's configured double-tap timeout.
 
 ## Stable test-only toolchain
 
@@ -41,7 +71,8 @@ Android requires JDK 21, the Android SDK and a device/emulator. Apple builds
 require **Xcode 27.2** (the pinned workload's Apple SDK pairing); iOS execution
 uses a booted simulator. Windows requires the Windows SDK and a desktop session.
 
-Production and sample projects retain their .NET 10 targets and MAUI versions.
+The production library retains its .NET 10 targets and MAUI version; the sample
+app targets .NET 11. Linking demo sources does not retarget either project.
 `DeviceTests.Build.props`, used **only by the test command**, imports the existing
 root props and restricts the production reference's restore graph to the chosen
 **net10** platform. This avoids requiring Apple workloads on Linux/Windows or
@@ -66,6 +97,8 @@ Select the actual serial from `adb devices` or simulator UDID from
 `maccatalyst-x64` on Intel Macs. The Android script passes the **same serial**
 to SDK Install (`AdbTarget`) and the runner (`DeviceRunnersDevice`). It creates
 USB result-port forwarding when needed and removes only forwarding it created.
+Keep physical devices unlocked and awake: the sample cases need a visible
+window and will fail their bounded load deadline on a locked device.
 Do not run different platforms concurrently against the same checkout or TCP
 port: they share restore assets and the result listener.
 
@@ -81,7 +114,7 @@ adb -s RQGYB01LQYE reverse tcp:16384 tcp:16384
   --logger 'trx;LogFileName=test-results.trx' \
   --results-directory "$PWD/artifacts/android" \
   -bl:artifacts/android/build.binlog
-python3 verify_results.py artifacts/android/test-results.trx 17
+python3 verify_results.py artifacts/android/test-results.trx 42
 adb -s RQGYB01LQYE reverse --remove tcp:16384
 ```
 
@@ -94,8 +127,8 @@ add `-r` with the appropriate runtime, and select a device for iOS.
 `run-tests.ps1` defaults to Release, writes TRX, console output, binary build
 logs and runner diagnostics under `tests/artifacts/<platform>/`, propagates
 failed test/build exit codes, and rejects missing, empty, partial, skipped or
-failed results. Android runs must execute 17 tests; other platforms must execute
-three. Release builds root the test assembly to retain reflection discovery.
+failed results. Android runs must execute 42 tests; other platforms must execute
+23. Release builds root the test assembly to retain reflection discovery.
 
 For a focused diagnosis, add a standard filter to the raw command, for example
 `--filter "FullyQualifiedName~ParentPropagationTests"`. Do not apply the full-suite
@@ -147,3 +180,9 @@ Interactive explorer UI inspection has **not** been verified. Workflow syntax wa
 actionlint; its outdated label catalogue required ignoring only the
 `xcode-27` label warning, after verifying that label against the official hosted
 runner documentation.
+
+The expanded sample suite passed locally on a physical Android device
+(42 cases), iOS simulator (23 cases), and Mac Catalyst (23 cases).
+Windows sample execution has not been verified locally.
+The new cases caught and fixed duplicate child insertion on swipe-control
+reload and the wrong offscreen translation sign after resizing on page two.

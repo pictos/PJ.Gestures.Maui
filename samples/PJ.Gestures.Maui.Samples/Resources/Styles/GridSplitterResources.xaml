@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ResourceDictionary
+    x:Class="PJ.Gestures.Maui.Samples.GridSplitterResources"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:gridSplitter="clr-namespace:PJ.Gestures.Maui.Samples.Controls.GridSplitter">
+    <Color x:Key="GridSplitterIndicatorColor">#FF868686</Color>
+    <SolidColorBrush x:Key="GridSplitterIndicatorBrush" Color="{StaticResource GridSplitterIndicatorColor}" />
+    <Style TargetType="gridSplitter:GridSplitter">
+        <Setter Property="ControlTemplate">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Grid x:Name="PART_GridSplitter">
+                        <ContentPresenter
+                            Content="{TemplateBinding Element}"
+                            HorizontalOptions="Fill"
+                            VerticalOptions="Fill" />
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

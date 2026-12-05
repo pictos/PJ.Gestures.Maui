@@ -1,5 +1,6 @@
 using PJ.Gestures.Maui;
 using System.Runtime.CompilerServices;
+using static System.Diagnostics.Debug;
 
 namespace PJ.Gestures.Maui.Samples.Controls.GridSplitter;
 
