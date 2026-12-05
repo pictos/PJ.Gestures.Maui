@@ -2,7 +2,8 @@ param(
     [Parameter(Mandatory)][ValidateSet('android', 'ios', 'maccatalyst', 'windows10.0.19041.0')][string]$Platform,
     [string]$Device,
     [string]$Runtime,
-    [string]$Configuration = 'Release'
+    [string]$Configuration = 'Release',
+    [switch]$BuildOnly
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
@@ -13,9 +14,17 @@ try {
     $results = Join-Path $PSScriptRoot "artifacts/$Platform"
     New-Item -ItemType Directory -Force $results | Out-Null
     $arguments = @(
-        'test', 'PJ.Gestures.Maui.DeviceTests', '-f', "net11.0-$Platform",
+        'PJ.Gestures.Maui.DeviceTests', '-f', "net11.0-$Platform",
         "-p:DeviceTestPlatform=$Platform", '-c', $Configuration,
-        "-p:DirectoryBuildPropsPath=$PSScriptRoot/DeviceTests.Build.props",
+        "-p:DirectoryBuildPropsPath=$PSScriptRoot/DeviceTests.Build.props"
+    )
+    if ($Runtime) { $arguments += @('-r', $Runtime) }
+    if ($BuildOnly) {
+        # Same properties as the test invocation so its incremental build is a no-op.
+        & $dotnet build @arguments "-bl:$results/prebuild.binlog" 2>&1 | Tee-Object "$results/prebuild.log"
+        exit $LASTEXITCODE
+    }
+    $arguments = @('test') + $arguments + @(
         '--logger', 'trx;LogFileName=test-results.trx', '--results-directory', $results,
         "-bl:$results/build.binlog"
     )
@@ -23,7 +32,6 @@ try {
         $arguments += "-p:DeviceRunnersDevice=$Device"
         if ($Platform -eq 'android') { $arguments += "-p:AdbTarget=-s $Device" }
     }
-    if ($Runtime) { $arguments += @('-r', $Runtime) }
     $report = Join-Path $results 'test-results.trx'
     if (Test-Path $report) { Remove-Item -LiteralPath $report }
     if ($Platform -eq 'android' -and $Device) {

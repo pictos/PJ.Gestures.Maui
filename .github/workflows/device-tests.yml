@@ -82,8 +82,14 @@ jobs:
           disable-animations: true
           working-directory: tests
           script: pwsh -File ./run-tests.ps1 -Platform android -Device emulator-5554
+      - name: Build iOS test app
+        if: matrix.platform == 'ios'
+        timeout-minutes: 20
+        shell: pwsh
+        run: ./run-tests.ps1 -Platform ios -Runtime '${{ matrix.runtime }}' -BuildOnly
       - name: Create and boot owned iOS simulator
         if: matrix.platform == 'ios'
+        timeout-minutes: 10
         run: |
           UDID=$(xcrun simctl create "GestureTests-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro com.apple.CoreSimulator.SimRuntime.iOS-27-2)
           echo "DEVICE_TEST_SIMULATOR=$UDID" >> "$GITHUB_ENV"
@@ -91,6 +97,7 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
       - name: iOS simulator tests
         if: matrix.platform == 'ios'
+        timeout-minutes: 20
         shell: pwsh
         run: ./run-tests.ps1 -Platform ios -Runtime '${{ matrix.runtime }}' -Device $env:DEVICE_TEST_SIMULATOR
       - name: Mac Catalyst and Windows tests

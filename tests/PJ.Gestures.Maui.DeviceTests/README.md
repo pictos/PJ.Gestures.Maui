@@ -129,18 +129,21 @@ emulator; Apple jobs use the hosted ARM64 `xcode-27` image with Xcode 27.2;
 Windows uses Windows 2025 and unpackaged deployment. Reports and diagnostics are
 uploaded even on failures, and missing/empty reports fail the job.
 
-Verified locally against main commit
-`461b69b2dedf95ec3bbe6258b40bc60f2890b14b`: stable SDK/workload resolution,
-mixed net11-app/net10-library builds, Release Android discovery (17 executed),
-and all three shared tests passing on Android, iOS simulator and Mac Catalyst.
-Android reports **7 passed / 10 failed**: the preserved tests expose missing
-Completed/Canceled delivery on the pre-fix baseline, including the fresh gesture
-after a fling and detach. Passing native Android validation depends on
-[PR #18](https://github.com/pictos/PJ.Gestures.Maui/pull/18) landing on main.
-No production fix is copied into this branch and no assertions are weakened.
+The iOS job builds the app (`run-tests.ps1 -BuildOnly`) before booting the
+simulator, so the test step's build is incremental. .NET 11 Release builds for
+Apple platforms use composite full ReadyToRun (crossgen2), the most expensive
+build step. On the hosted runner, building with a freshly booted simulator
+stalled for more than 15 minutes; building first keeps the two from competing
+for resources. Per-step timeouts make any recurrence fail fast.
 
-Windows execution, remote GitHub Actions runs, and interactive explorer UI
-inspection have **not** been verified. Workflow syntax was checked with
+Verified locally: stable SDK/workload resolution, mixed net11-app/net10-library
+builds, Release Android discovery (17 executed), and all three shared tests
+passing on Android, iOS simulator and Mac Catalyst. Before
+[PR #18](https://github.com/pictos/PJ.Gestures.Maui/pull/18), Android reported
+7 passed / 10 failed (missing Completed/Canceled delivery). After #18, the
+Android, Mac Catalyst and Windows GitHub Actions jobs passed.
+
+Interactive explorer UI inspection has **not** been verified. Workflow syntax was checked with
 actionlint; its outdated label catalogue required ignoring only the
 `xcode-27` label warning, after verifying that label against the official hosted
 runner documentation.
