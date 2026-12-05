@@ -39,7 +39,7 @@ jobs:
       run: dotnet restore ${{env.LIB_CSPROJ}}
     
     - name: Restore sample dependencies
-      run: dotnet restore ${{env.SAMPLE_CSPROJ}}
+      run: dotnet restore ${{env.SAMPLE_CSPROJ}} -p:Configuration=Release
     
     - name: Build library
       run: dotnet build ${{env.LIB_CSPROJ}} -c Release -f net10.0-ios --no-restore
@@ -49,3 +49,6 @@ jobs:
     
     - name: Build Sample app
       run: dotnet build ${{env.SAMPLE_CSPROJ}} -c Release -f net11.0-ios  --no-restore
+
+    - name: Build Sample app (Mac Catalyst)
+      run: dotnet build ${{env.SAMPLE_CSPROJ}} -c Release -f net11.0-maccatalyst --no-restore
