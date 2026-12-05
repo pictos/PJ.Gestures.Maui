@@ -107,6 +107,7 @@ sealed class SimpleGestureListener : GestureDetector.SimpleOnGestureListener
 	GestureBehavior behavior;
 	readonly Context context;
 	bool isScrolling;
+	Direction lastDirection;
 	int scaledMaximumFlingVelocity;
 
 	// Use this to move Views on the screen
@@ -181,13 +182,14 @@ sealed class SimpleGestureListener : GestureDetector.SimpleOnGestureListener
 			return false;
 		}
 
-		var distance = new Vector2((float)context.FromPixels(distanceX), (float)context.FromPixels(distanceY));
+		// Android reports the previous focus minus the current one; the shared contract uses current minus previous.
+		var distance = new Vector2((float)-context.FromPixels(distanceX), (float)-context.FromPixels(distanceY));
 
 		var touches = ComputeTouches(e2, context);
 
 		var status = isScrolling ? GestureStatus.Running : GestureStatus.Started;
 
-		var direction = ComputeDirection(distanceX, distanceY);
+		var direction = lastDirection = GestureBehavior.ComputePanDirection(distance, lastDirection);
 
 		var args = new PanEventArgs(touches, distance, behavior.PlatformView.GetViewPosition(), direction, status);
 		isScrolling = true;
@@ -239,17 +241,9 @@ sealed class SimpleGestureListener : GestureDetector.SimpleOnGestureListener
 			return;
 		}
 
-		var cX = currentEvent.GetX();
-		var cY = currentEvent.GetY();
-		var pX = Previous?.GetX() ?? 0;
-		var pY = Previous?.GetY() ?? 0;
-
-		var dX = cX - pX;
-		var dY = cY - pY;
-
-		var distance = Helpers.CalculateDistances(currentEvent, Previous, context);
+		var distance = Helpers.CalculateDistances(Previous, currentEvent, context);
 		var touches = ComputeTouches(currentEvent, context);
-		var direction = ComputeDirection(dX, dY);
+		var direction = GestureBehavior.ComputePanDirection(distance, lastDirection);
 
 		var args = new PanEventArgs(touches, distance, behavior.PlatformView.GetViewPosition(), direction, status);
 
@@ -261,23 +255,8 @@ sealed class SimpleGestureListener : GestureDetector.SimpleOnGestureListener
 	void ResetPan()
 	{
 		isScrolling = false;
+		lastDirection = Direction.Unknown;
 		Previous = null;
-	}
-
-	static Direction ComputeDirection(float dX, float dY)
-	{
-		Direction direction;
-
-		if (Math.Abs(dX) > Math.Abs(dY))
-		{
-			direction = dX > 0 ? Direction.Left : Direction.Right;
-		}
-		else
-		{
-			direction = dY > 0 ? Direction.Up : Direction.Down;
-		}
-
-		return direction;
 	}
 
 	static Direction ComputeSwipeDirection(float dX, float dY)

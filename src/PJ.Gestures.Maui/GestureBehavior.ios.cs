@@ -197,15 +197,7 @@ partial class GestureBehavior
 			}
 		}
 
-		if (status is GestureStatus.Completed)
-		{
-			direction = previousPanDirection;
-			previousPanDirection = Direction.Unknown;
-		}
-		else
-		{
-			direction = CalculateDirection(translation, previous);
-		}
+		direction = ComputePanDirection(distance, previousPanDirection);
 
 		var args = new PanEventArgs(touches, distance, rect, direction, status);
 		PanFire(args);
@@ -218,6 +210,7 @@ partial class GestureBehavior
 		{
 			gesture.SetTranslation(CGPoint.Empty, view);
 			previous = CGPoint.Empty;
+			previousPanDirection = Direction.Unknown;
 		}
 	}
 
@@ -253,19 +246,6 @@ partial class GestureBehavior
 		}
 
 		return points;
-	}
-
-	static Direction CalculateDirection(CGPoint translation, CGPoint previous)
-	{
-		var dX = translation.X - previous.X;
-		var dY = translation.Y - previous.Y;
-
-		if (Math.Abs(dX) > Math.Abs(dY))
-		{
-			return dX > 0 ? Direction.Right : Direction.Left;
-		}
-
-		return dY > 0 ? Direction.Down : Direction.Up;
 	}
 
 	/// <summary>
