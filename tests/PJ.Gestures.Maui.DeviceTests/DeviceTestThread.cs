@@ -12,4 +12,12 @@ static class DeviceTestThread
 		return MainThread.InvokeOnMainThreadAsync(() =>
 			ExecutionContext.Run(context, _ => action(), null));
 	}
+
+	public static async Task Run(Func<Task> action)
+	{
+		Task? task = null;
+		// Start the callback on the UI thread so its awaits capture the UI context.
+		await Run(() => { task = action(); });
+		await (task ?? throw new InvalidOperationException("The device test callback returned no task."));
+	}
 }

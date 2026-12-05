@@ -120,7 +120,7 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          $expected = if ('${{ matrix.platform }}' -eq 'android') { 40 } else { 21 }
+          $expected = if ('${{ matrix.platform }}' -eq 'android') { 42 } else { 23 }
           python3 verify_results.py 'artifacts/${{ matrix.platform }}/test-results.trx' $expected
           exit $LASTEXITCODE
       - uses: actions/upload-artifact@v4

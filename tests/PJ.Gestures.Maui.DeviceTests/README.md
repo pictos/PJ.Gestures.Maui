@@ -6,18 +6,21 @@ DeviceRunners.VisualRunners.NUnit **0.1.0-preview.12**.
 DeviceRunners.Testing.Targets at the same version supplies the host CLI and
 `dotnet test` integration; no desktop test adapter or CLI source build is needed.
 
-There are **40 Android tests** and **21 shared tests** on iOS, Mac Catalyst,
+There are **42 Android tests** and **23 shared tests** on iOS, Mac Catalyst,
 and Windows. These include the existing native pan regressions and propagation
-cases, plus **23 sample interaction cases** (18 shared and five Android-native).
-All view creation, attachment, event dispatch and teardown run on the main
-thread, preserving NUnit's execution context across dispatch.
+cases, plus **25 sample interaction cases** (20 shared and five Android-native).
+`SampleHost.Run` executes callbacks on the main thread while preserving NUnit's
+execution context. Normal awaits return to that thread; code that explicitly
+switches contexts must dispatch UI work back to it.
 
 ## Sample coverage
 
 The test app links the actual sample XAML, code-behind, controls and splitter
 template, excluding the sample app's entry points. Changes to a demo therefore
 change what the tests execute; no duplicate demo implementation is maintained.
-Each case mounts its page in the device window and restores the runner afterward.
+On Windows each case uses and closes a separate window, leaving the runner's
+Shell and its navigation state intact. Other platforms mount the sample in the
+runner's window and restore the runner afterward.
 
 | Sample | Behavioral regression coverage |
 | --- | --- |
@@ -111,7 +114,7 @@ adb -s RQGYB01LQYE reverse tcp:16384 tcp:16384
   --logger 'trx;LogFileName=test-results.trx' \
   --results-directory "$PWD/artifacts/android" \
   -bl:artifacts/android/build.binlog
-python3 verify_results.py artifacts/android/test-results.trx 40
+python3 verify_results.py artifacts/android/test-results.trx 42
 adb -s RQGYB01LQYE reverse --remove tcp:16384
 ```
 
@@ -124,8 +127,8 @@ add `-r` with the appropriate runtime, and select a device for iOS.
 `run-tests.ps1` defaults to Release, writes TRX, console output, binary build
 logs and runner diagnostics under `tests/artifacts/<platform>/`, propagates
 failed test/build exit codes, and rejects missing, empty, partial, skipped or
-failed results. Android runs must execute 40 tests; other platforms must execute
-21. Release builds root the test assembly to retain reflection discovery.
+failed results. Android runs must execute 42 tests; other platforms must execute
+23. Release builds root the test assembly to retain reflection discovery.
 
 For a focused diagnosis, add a standard filter to the raw command, for example
 `--filter "FullyQualifiedName~ParentPropagationTests"`. Do not apply the full-suite
@@ -179,7 +182,7 @@ actionlint; its outdated label catalogue required ignoring only the
 runner documentation.
 
 The expanded sample suite passed locally on a physical Android device
-(40 cases), iOS simulator (21 cases), and Mac Catalyst (21 cases).
+(42 cases), iOS simulator (23 cases), and Mac Catalyst (23 cases).
 Windows sample execution has not been verified locally.
 The new cases caught and fixed duplicate child insertion on swipe-control
 reload and the wrong offscreen translation sign after resizing on page two.

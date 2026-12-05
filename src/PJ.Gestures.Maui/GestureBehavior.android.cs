@@ -337,7 +337,7 @@ sealed class SimpleGestureListener : GestureDetector.SimpleOnGestureListener
 		{
 			ResetPan();
 		}
-		behavior = null!;
+		behavior = default!;
 		base.Dispose(disposing);
 	}
 }

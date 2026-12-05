@@ -16,7 +16,9 @@ namespace PJ.Gestures.Maui.DeviceTests;
 sealed class SampleHost : IDisposable
 {
 	readonly Window window;
+#if !WINDOWS
 	readonly Page originalPage;
+#endif
 	readonly List<GestureSource> sources = [];
 
 	public ContentPage Page { get; }
@@ -25,27 +27,49 @@ sealed class SampleHost : IDisposable
 	SampleHost(ContentPage page)
 	{
 		Page = page;
-		window = Application.Current!.Windows[0];
-		originalPage = window.Page!;
 		Navigation = new NavigationPage(page);
 		Navigation.Resources.MergedDictionaries.Add(new GridSplitterResources());
+#if WINDOWS
+		window = new Window(Navigation);
+#else
+		window = Application.Current!.Windows[0];
+		originalPage = window.Page!;
+#endif
+	}
+
+	void Open()
+	{
+#if WINDOWS
+		Application.Current!.OpenWindow(window);
+#else
 		window.Page = Navigation;
+#endif
 	}
 
 	public static async Task Run(Func<ContentPage> createPage, Func<SampleHost, Task> test)
 	{
-		SampleHost host = null!;
+		SampleHost host = default!;
 		try
 		{
-			await DeviceTestThread.Run(() => host = new SampleHost(createPage()));
+			await DeviceTestThread.Run(() =>
+			{
+				host = new SampleHost(createPage());
+				host.Open();
+			});
 			await Wait(() => host.Page.IsLoaded && host.Page.Width > 0 && host.Page.Height > 0,
 				"The sample must be loaded and laid out in a device window.");
-			await test(host);
+			await DeviceTestThread.Run(() => test(host));
 		}
 		finally
 		{
 			if (host is not null)
+			{
 				await DeviceTestThread.Run(host.Dispose);
+#if WINDOWS
+				await Wait(() => !Application.Current!.Windows.Contains(host.window),
+					"The sample window did not close.");
+#endif
+			}
 		}
 	}
 
@@ -87,9 +111,13 @@ sealed class SampleHost : IDisposable
 		}
 		finally
 		{
+#if WINDOWS
+			Application.Current!.CloseWindow(window);
+#else
 			window.Page = originalPage;
 			foreach (var element in Descendants(Navigation).Reverse().ToArray())
 				element.Handler?.DisconnectHandler();
+#endif
 		}
 	}
 
