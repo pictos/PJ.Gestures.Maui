@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net11.0-android</TargetFrameworks>
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('osx'))">$(TargetFrameworks);net11.0-ios;net11.0-maccatalyst</TargetFrameworks>
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net11.0-windows10.0.19041.0</TargetFrameworks>
+    <TargetFrameworks Condition="'$(DeviceTestPlatform)' != ''">net11.0-$(DeviceTestPlatform)</TargetFrameworks>
+    <MauiVersion>11.0.10</MauiVersion>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>PJ.Gestures.Maui.DeviceTests</RootNamespace>
+    <ApplicationTitle>GestureDeviceTests</ApplicationTitle>
+    <ApplicationId>com.pjsouzasoftware.gestures.tests</ApplicationId>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained Condition="'$(IsWindows)' == 'true'">true</WindowsAppSDKSelfContained>
+    <SupportedOSPlatformVersion Condition="'$(IsAndroid)' == 'true'">24.0</SupportedOSPlatformVersion>
+    <SupportedOSPlatformVersion Condition="'$(IsMacCatalyst)' == 'true'">17.0</SupportedOSPlatformVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <MauiIcon Include="Resources/AppIcon/appicon.svg" ForegroundFile="Resources/AppIcon/appiconfg.svg" Color="#512BD4" />
+    <MauiSplashScreen Include="Resources/Splash/splash.svg" Color="#512BD4" BaseSize="128,128" />
+    <MauiFont Include="Resources/Fonts/*" />
+    <TrimmerRootAssembly Include="$(AssemblyName)" />
+    <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    <PackageReference Include="DeviceRunners.VisualRunners.Maui" Version="0.1.0-preview.12" />
+    <PackageReference Include="DeviceRunners.VisualRunners.NUnit" Version="0.1.0-preview.12" />
+    <PackageReference Include="DeviceRunners.Testing.Targets" Version="0.1.0-preview.12" PrivateAssets="all" />
+    <PackageReference Include="NUnit" Version="4.5.1" />
+    <ProjectReference Include="../../src/PJ.Gestures.Maui/PJ.Gestures.Maui.csproj" />
+  </ItemGroup>
+</Project>

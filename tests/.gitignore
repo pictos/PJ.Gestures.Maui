@@ -1,0 +1,3 @@
+.dotnet/
+artifacts/
+__pycache__/
